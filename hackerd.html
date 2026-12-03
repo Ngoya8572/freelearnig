@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYSTEM BREACH</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    font-family: "Courier New", monospace;
+    overflow: hidden;
+    height: 100vh;
+    color: #0f0;
+  }
+
+  #matrix {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* CRT scanlines */
+  .scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.35) 3px,
+      rgba(0, 0, 0, 0.35) 4px
+    );
+    animation: flicker 4s infinite;
+  }
+  @keyframes flicker {
+    0%, 96%, 100% { opacity: 1; }
+    97% { opacity: 0.75; }
+    98% { opacity: 1; }
+    99% { opacity: 0.85; }
+  }
+
+  /* Terminal log */
+  .terminal {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    padding: 24px;
+    font-size: 15px;
+    line-height: 1.7;
+    text-shadow: 0 0 6px rgba(0, 255, 0, 0.6);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .terminal .ok   { color: #0f0; }
+  .terminal .warn { color: #ffb400; }
+  .terminal .err  { color: #ff2b2b; text-shadow: 0 0 8px rgba(255,0,0,.7); }
+  .cursor {
+    display: inline-block;
+    width: 9px;
+    height: 16px;
+    background: #0f0;
+    vertical-align: -2px;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Popup */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    padding: 20px;
+  }
+  .overlay.show { display: flex; animation: shake 0.5s ease; }
+
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-8px, 4px); }
+    40% { transform: translate(8px, -4px); }
+    60% { transform: translate(-5px, -3px); }
+    80% { transform: translate(5px, 3px); }
+  }
+
+  .modal {
+    width: min(560px, 100%);
+    background: #050505;
+    border: 2px solid #ff2b2b;
+    box-shadow: 0 0 40px rgba(255, 0, 0, 0.5), inset 0 0 60px rgba(255, 0, 0, 0.06);
+    padding: 28px 26px;
+    text-align: center;
+    position: relative;
+  }
+
+  .modal::before {
+    content: "⚠ SYSTEM ALERT ⚠";
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #050505;
+    color: #ff2b2b;
+    padding: 0 10px;
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  /* Glitch title */
+  .glitch {
+    position: relative;
+    font-size: clamp(22px, 5.5vw, 36px);
+    color: #ff2b2b;
+    letter-spacing: 2px;
+    text-shadow: 0 0 12px rgba(255, 0, 0, 0.8);
+    margin-bottom: 18px;
+  }
+  .glitch::before,
+  .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  .glitch::before {
+    color: #00fff0;
+    animation: glitchTop 1.6s infinite linear alternate-reverse;
+  }
+  .glitch::after {
+    color: #ff00d4;
+    animation: glitchBottom 1.1s infinite linear alternate-reverse;
+  }
+  @keyframes glitchTop {
+    0%, 100% { clip-path: inset(0 0 88% 0); transform: translate(-2px, -1px); }
+    50%      { clip-path: inset(10% 0 60% 0); transform: translate(3px, 1px); }
+  }
+  @keyframes glitchBottom {
+    0%, 100% { clip-path: inset(78% 0 0 0); transform: translate(2px, 1px); }
+    50%      { clip-path: inset(45% 0 30% 0); transform: translate(-3px, -1px); }
+  }
+
+  .data {
+    text-align: left;
+    font-size: 13px;
+    color: #9f9;
+    margin-bottom: 20px;
+    line-height: 1.9;
+  }
+  .data span { color: #ff2b2b; }
+
+  .bar-wrap {
+    text-align: left;
+    font-size: 12px;
+    color: #9f9;
+    margin-bottom: 16px;
+  }
+  .bar-label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .bar {
+    height: 8px;
+    background: #141414;
+    border: 1px solid #2a2a2a;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #ff2b2b, #ff8a00);
+    transition: width 1.8s ease-out;
+  }
+
+  .btn {
+    margin-top: 8px;
+    background: transparent;
+    border: 2px solid #ff2b2b;
+    color: #ff2b2b;
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: 2px;
+    padding: 12px 26px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .btn:hover {
+    background: #ff2b2b;
+    color: #000;
+    box-shadow: 0 0 25px rgba(255, 0, 0, 0.8);
+  }
+
+  .jk {
+    display: none;
+    margin-top: 16px;
+    font-size: 13px;
+    color: #0f0;
+    line-height: 1.7;
+  }
+  .jk.show { display: block; }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="scanlines"></div>
+<div class="terminal" id="terminal"></div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h1 class="glitch" data-text="YOU HAVE BEEN HACKED">YOU HAVE BEEN HACKED</h1>
+
+    <div class="data">
+      IP ADDRESS &nbsp;: <span id="ip">0.0.0.0</span><br>
+      OS DETECTED &nbsp;: <span id="os">UNKNOWN</span><br>
+      ENCRYPTED &nbsp;&nbsp;&nbsp;: <span>ALL LOCAL FILES</span><br>
+      OPERATOR &nbsp;&nbsp;&nbsp;&nbsp;: <span>xX_Sh4d0w_Xx</span>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-label"><span>UPLOADING DATA</span><span id="pct1">0%</span></div>
+      <div class="bar"><i id="bar1"></i></div>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-label"><span>ENCRYPTING FILES</span><span id="pct2">0%</span></div>
+      <div class="bar"><i id="bar2"></i></div>
+    </div>
+
+    <button class="btn" id="closeBtn">[ CLOSE ]</button>
+
+    <div class="jk" id="jk">
+      UNAUTHORIZED ACCESS DETECTED<br>
+      Your system security perimeter has been breached. An unthorized entity has gained access to restricted environment.
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Matrix rain ---------- */
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+const CHARS = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF<>/\\{}[]$#@';
+const FONT_SIZE = 16;
+let drops = [];
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cols = Math.floor(canvas.width / FONT_SIZE);
+  drops = new Array(cols).fill(0).map(() => Math.random() * -50);
+}
+resize();
+window.addEventListener('resize', resize);
+
+function drawMatrix() {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.07)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = FONT_SIZE + 'px monospace';
+
+  for (let i = 0; i < drops.length; i++) {
+    const char = CHARS[Math.floor(Math.random() * CHARS.length)];
+    const y = drops[i] * FONT_SIZE;
+
+    // Head of the trail is bright white-green, rest is green
+    ctx.fillStyle = Math.random() > 0.97 ? '#c8ffc8' : '#0f0';
+    ctx.fillText(char, i * FONT_SIZE, y);
+
+    if (y > canvas.height && Math.random() > 0.975) drops[i] = 0;
+    drops[i]++;
+  }
+}
+setInterval(drawMatrix, 45);
+
+/* ---------- Fake terminal log ---------- */
+const lines = [
+  { t: 'root@localhost:~# ./breach --target=local', c: 'ok' },
+  { t: '[  OK  ] Resolving hostname ................ 127.0.0.1', c: 'ok' },
+  { t: '[  OK  ] Bypassing firewall ................. done', c: 'ok' },
+  { t: '[  OK  ] Injecting payload .................. done', c: 'ok' },
+  { t: '[ WARN ] Antivirus detected ................ ignored', c: 'warn' },
+  { t: '[  OK  ] Escalating privileges .............. root', c: 'ok' },
+  { t: '[  OK  ] Reading /home/user/documents ....... 1,204 files', c: 'ok' },
+  { t: '[  OK  ] Extracting cookies & sessions ...... done', c: 'ok' },
+  { t: '[ FAIL ] Access denied ..................... retrying', c: 'err' },
+  { t: '[  OK  ] Access granted. Uplink established.', c: 'ok' }
+];
+
+const terminal = document.getElementById('terminal');
+let lineIndex = 0;
+
+function typeLine() {
+  if (lineIndex >= lines.length) {
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+    terminal.appendChild(cursor);
+    return;
+  }
+
+  const { t, c } = lines[lineIndex];
+  const el = document.createElement('div');
+  el.className = c;
+  terminal.appendChild(el);
+
+  let i = 0;
+  const speed = 12 + Math.random() * 18;
+
+  (function typeChar() {
+    el.textContent = t.slice(0, ++i);
+    if (i < t.length) {
+      setTimeout(typeChar, speed);
+    } else {
+      lineIndex++;
+      setTimeout(typeLine, 90 + Math.random() * 160);
+    }
+  })();
+}
+typeLine();
+
+/* ---------- Popup ---------- */
+const overlay  = document.getElementById('overlay');
+const bar1     = document.getElementById('bar1');
+const bar2     = document.getElementById('bar2');
+const pct1     = document.getElementById('pct1');
+const pct2     = document.getElementById('pct2');
+
+function fakeIP() {
+  return [10, 172, 192, 203][Math.floor(Math.random() * 4)] + '.' +
+    Math.floor(Math.random() * 255) + '.' +
+    Math.floor(Math.random() * 255) + '.' +
+    Math.floor(Math.random() * 255);
+}
+
+function guessOS() {
+  const ua = navigator.userAgent;
+  if (/Windows/i.test(ua)) return 'WINDOWS';
+  if (/Mac/i.test(ua))     return 'MACOS';
+  if (/Linux/i.test(ua))   return 'LINUX';
+  if (/Android/i.test(ua)) return 'ANDROID';
+  if (/iPhone|iPad/i.test(ua)) return 'iOS';
+  return 'UNKNOWN';
+}
+
+document.getElementById('ip').textContent = fakeIP();
+document.getElementById('os').textContent = guessOS();
+
+function runProgress(bar, label, target, duration) {
+  let start = null;
+  function step(ts) {
+    if (!start) start = ts;
+    const p = Math.min((ts - start) / duration, 1);
+    const val = Math.floor(p * target);
+    bar.style.width = val + '%';
+    label.textContent = val + '%';
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// Trigger the popup shortly after the terminal starts typing
+setTimeout(() => {
+  overlay.classList.add('show');
+  runProgress(bar1, pct1, 100, 2200);
+  setTimeout(() => runProgress(bar2, pct2, 100, 2600), 400);
+}, 1800);
+
+/* ---------- Close button reveals the joke ---------- */
+document.getElementById('closeBtn').addEventListener('click', function () {
+  const jk = document.getElementById('jk');
+  if (!jk.classList.contains('show')) {
+    jk.classList.add('show');
+    this.textContent = '[ OK, THANKS ]';
+  } else {
+    overlay.classList.remove('show');
+  }
+});
+</script>
+
+</body>
+</html>
